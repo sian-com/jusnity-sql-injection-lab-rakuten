@@ -16,6 +16,18 @@ def health():
     return {"status": "ok", "mode": "vulnerable"}
 
 
+@app.get("/ready")
+def ready():
+    try:
+        with psycopg.connect(DB_DSN) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1 FROM stg_customers LIMIT 1")
+                cur.fetchone()
+        return {"status": "ready", "mode": "vulnerable"}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
+
+
 @app.get("/api/v1/vendor/lookup")
 def lookup_customer(account_code: str = Query(..., description="部店・お客様コード")):
     """
