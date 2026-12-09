@@ -2,7 +2,7 @@
 
 このブランチは、`main` ブランチの脆弱構成に対してコード・構成・運用の観点を修正した**非公式の架空データ教材（解答例）**です。演習問題本体は `main` ブランチにあります。
 
-解説記事：[SQLインジェクションとは｜楽天証券とアララメッセージの公式発表から追う原因・時系列・対策（Jusnity）](https://jusnity.shian.space/blog/sql-injection/)
+解説記事：[SQLインジェクションとは｜楽天証券約441万件・アララ82,035,384件の原因と対策（Jusnity）](https://jusnity.shian.space/blog/sql-injection-lab-rakuten/)
 
 > **重要な注意・利用境界（必ず確認してください）**
 >
