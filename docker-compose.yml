@@ -19,10 +19,8 @@ services:
     volumes:
       - ./app/main.py:/app/main.py:ro
     environment:
-      DATABASE_URL: postgresql://stg_app:stg_app_insecure_pass@db:5432/stg_verify
-    # 設定漏れ再現：WAFを経由しない直通ポートをホストへ公開してしまっている状態
-    ports:
-      - "127.0.0.1:18081:8000"
+      DATABASE_URL: postgresql://api_readonly:api_readonly_pass@db:5432/stg_verify
+    # 修正後：ホストへの直通ポートを公開せず、WAF経由のみに制限する
     depends_on:
       db:
         condition: service_healthy

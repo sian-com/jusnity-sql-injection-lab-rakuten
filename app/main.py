@@ -1,36 +1,46 @@
 import os
-from fastapi import FastAPI, Query
+import re
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 import psycopg
 
-app = FastAPI(title="STG Vendor API (Vulnerable Lab)")
+app = FastAPI(title="STG Vendor API (Fixed Lab)")
 
 DB_DSN = os.environ.get(
     "DATABASE_URL",
-    "postgresql://stg_app:stg_app_insecure_pass@db:5432/stg_verify",
+    "postgresql://api_readonly:api_readonly_pass@db:5432/stg_verify",
 )
+
+ACCOUNT_CODE_RE = re.compile(r"^[0-9]{3}-[0-9]{6}$")
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": "vulnerable"}
+    return {"status": "ok", "mode": "fixed"}
 
 
 @app.get("/api/v1/vendor/lookup")
-def lookup_customer(account_code: str = Query(..., description="部店・お客様コード")):
+def lookup_customer(account_code: str = Query(..., description="部店・お客様コード（例: 101-000001）")):
     """
-    外部業者提供APIの脆弱な実装を再現したサンプル。
-    1) 入力値を文字列結合してSQL文を組み立てている（SQLインジェクション）
-    2) DBエラー詳細をレスポンスにそのまま返している
+    修正版の実装：
+    1) 入力値の形式をホワイトリスト（正規表現）で検証する
+    2) プレースホルダ（バインド変数 %s）でSQLを実行する
+    3) 予期しないエラー時も内部SQL情報を返さない
     """
+    if not ACCOUNT_CODE_RE.fullmatch(account_code):
+        raise HTTPException(
+            status_code=422,
+            detail="account_code の形式が不正です（例: 101-000001）",
+        )
+
     sql = (
         "SELECT account_code, login_id, full_name, email, asset_summary "
-        f"FROM stg_customers WHERE account_code = '{account_code}'"
+        "FROM stg_customers WHERE account_code = %s"
     )
     try:
         with psycopg.connect(DB_DSN) as conn:
             with conn.cursor() as cur:
-                cur.execute(sql)
+                cur.execute(sql, (account_code,))
                 rows = cur.fetchall()
         items = [
             {
@@ -43,9 +53,8 @@ def lookup_customer(account_code: str = Query(..., description="部店・お客�
             for r in rows
         ]
         return {"count": len(items), "items": items}
-    except Exception as exc:
-        # アンチパターン：エラーメッセージとSQL文の情報を外部に返す
+    except Exception:
         return JSONResponse(
             status_code=500,
-            content={"error": "sql_error", "detail": str(exc)},
+            content={"error": "internal_error", "message": "処理中にエラーが発生しました"},
         )
