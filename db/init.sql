@@ -1,7 +1,8 @@
--- 修正構成DB初期化スクリプト
--- マスキング済みテストデータのみを配置し、アプリ接続ユーザーには最小権限だけを付与する
+-- 修正構成DB初期化スクリプト（ローカル学習用の固定認証情報のみ使用・本番流用禁止）
+-- マスキング済みテストデータのみを配置し、PUBLIC 権限整理と最小権限ロールを設定する
 
-CREATE ROLE api_readonly WITH LOGIN PASSWORD 'api_readonly_pass';
+CREATE ROLE api_readonly WITH LOGIN PASSWORD 'api_readonly_pass'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 
 CREATE TABLE stg_customers (
     id SERIAL PRIMARY KEY,
@@ -27,5 +28,16 @@ INSERT INTO stg_internal_meta (meta_key, meta_value) VALUES
 ('env_notice', 'マスキング済みSTG環境'),
 ('internal_api_note', 'DUMMY_PROTECTED_VALUE');
 
--- 最小権限：参照APIに必要な stg_customers の SELECT のみ許可し、別テーブルや更新は禁止
-GRANT SELECT (account_code, login_id, full_name, email, asset_summary) ON stg_customers TO api_readonly;
+-- PUBLIC の既定権限を外したうえで、api_readonly に必要最小限の権限だけを付与する
+REVOKE ALL ON DATABASE stg_verify FROM PUBLIC;
+GRANT CONNECT ON DATABASE stg_verify TO api_readonly;
+
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO api_readonly;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
+
+-- stg_customers の検索応答に必要な5列のみ SELECT 許可（書き込み・シーケンス・別テーブル参照は不可）
+GRANT SELECT (account_code, login_id, full_name, email, asset_summary)
+    ON stg_customers TO api_readonly;
